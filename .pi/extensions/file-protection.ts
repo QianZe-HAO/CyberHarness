@@ -15,16 +15,82 @@ import { resolve } from "node:path";
  * 3. Modify the PROTECTED_FILES array to configure protected files
  */
 
+// Edit .protected-files.json in the root of the project
+
+// {
+//   "protectedFiles": [
+//     ".env",
+//     ".env.local",
+//     ".env.development",
+//     ".env.production",
+//     "package.json",
+//     "tsconfig.json",
+//     "pyproject.toml"
+//   ]
+// }
+
 // ================= Configuration =================
 
-// List of file paths to protect (relative to project root)
-const PROTECTED_FILES = [
-  ".env",
-  ".env.local",
-  ".env.production",
-  "package.json",
-  "tsconfig.json",
-];
+// Default list of file paths to protect (relative to project root)
+const DEFAULT_PROTECTED_FILES = [".env"];
+
+// Load protected files from external config if available
+const loadProtectedFiles = (): string[] => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+
+  // Try to load from .pi/protected-files.json first
+  const configPath = path.resolve(process.cwd(), ".pi", "protected-files.json");
+  if (fs.existsSync(configPath)) {
+    try {
+      const content = fs.readFileSync(configPath, "utf-8");
+      const config = JSON.parse(content);
+      if (
+        Array.isArray(config.protectedFiles) &&
+        config.protectedFiles.length > 0
+      ) {
+        console.log(
+          `Loaded ${config.protectedFiles.length} protected files from ${configPath}`,
+        );
+        return config.protectedFiles;
+      }
+    } catch (error) {
+      console.warn(`Failed to load protected files from ${configPath}:`, error);
+    }
+  }
+
+  // Try to load from project root .protected-files.json
+  const projectConfigPath = path.resolve(
+    process.cwd(),
+    ".protected-files.json",
+  );
+  if (fs.existsSync(projectConfigPath)) {
+    try {
+      const content = fs.readFileSync(projectConfigPath, "utf-8");
+      const config = JSON.parse(content);
+      if (
+        Array.isArray(config.protectedFiles) &&
+        config.protectedFiles.length > 0
+      ) {
+        console.log(
+          `Loaded ${config.protectedFiles.length} protected files from ${projectConfigPath}`,
+        );
+        return config.protectedFiles;
+      }
+    } catch (error) {
+      console.warn(
+        `Failed to load protected files from ${projectConfigPath}:`,
+        error,
+      );
+    }
+  }
+
+  // Fallback to default
+  console.log("Using default protected files list");
+  return DEFAULT_PROTECTED_FILES;
+};
+
+const PROTECTED_FILES = loadProtectedFiles();
 
 // Whether protection is enabled
 let PROTECTION_ENABLED = true;
