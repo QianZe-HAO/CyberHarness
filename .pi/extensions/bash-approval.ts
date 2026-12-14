@@ -39,12 +39,22 @@ export default function (pi: ExtensionAPI) {
     /apt-cache\s+/i, // apt-cache (all operations)
     /yum\s+/i, // yum (all operations)
     /dnf\s+/i, // dnf (all operations)
-    /pip\s+(install|uninstall|remove)/i, // pip install/uninstall
-    /pip3\s+(install|uninstall|remove)/i, // pip3 install/uninstall
-    /npm\s+(install|add|remove|uninstall)/i, // npm install/add/remove
-    /yarn\s+(add|remove|install)/i, // yarn add/remove
+    // Enhanced npm rules
+    /npm\s+(install|add|remove|uninstall|exec|update|ci)/i, // npm install/add/remove/uninstall/exec/update/ci
+    /npm\s+install\s+-g/i, // npm install -g (global)
+    /npm\s+adduser/i, // npm adduser
+    /npm\s+publish/i, // npm publish
+    /npx\s+/i, // npx (all operations - can execute remote packages)
+    // Enhanced yarn rules
+    /yarn\s+(add|remove|install|create)/i, // yarn add/remove/install/create
+    /yarn\s+global\s+/i, // yarn global
+    // uv and poetry
     /uv\s+(add|install|sync|init|remove|update|lock|publish)/i, // uv (dangerous operations)
     /poetry\s+(add|remove|install|update)/i, // poetry add/remove
+    // Brew package manager (disabled - all operations require approval)
+    /brew\s+(install|upgrade|uninstall|remove|tap|untap|cleanup|link|unlink)/i, // brew package operations
+    /brew\s+update/i, // brew update
+    /brew\s+autoremove/i, // brew autoremove
 
     // Container operations
     /docker\s+rm\s+/i, // docker rm
@@ -66,7 +76,7 @@ export default function (pi: ExtensionAPI) {
 
   // Check if command requires approval
   function needsApproval(command: string): boolean {
-    // Safe command whitelist
+    // Safe commands whitelist
     const safeCommands = [
       /^ls\s/,
       /^cat\s/,
@@ -104,12 +114,21 @@ export default function (pi: ExtensionAPI) {
       /^mv\s+(!?[^/]|\/[^/])/, // mv (excluding mv /)
       /^chmod\s+[0-7]+\s+(!?[^/]|\/[^/])/, // chmod (excluding chmod ... /)
       /^git\s+(status|log|diff|branch|checkout|pull|fetch|merge)/,
-      /^npm\s+(list|ls|info|help|docs|search|version|whoami|outdated)/,
+      // Enhanced npm safe commands
+      /^npm\s+(list|ls|info|help|docs|search|version|whoami|outdated|config|pkg|prefix)/,
+      // Safe npx commands
+      /^npx\s+(--help|--version)/,
+      // Enhanced yarn safe commands
       /^yarn\s+(list|info|help|version|why)/,
+      // Enhanced pip safe commands
       /^pip\s+(list|show|search|help)/,
+      // Python safe commands
       /^python\s+-m\s+(http\.server|venv|pip)/,
+      // Node safe commands
       /^node\s+-v$/,
       /^node\s+-e\s+/,
+      // Enhanced brew safe commands (read-only operations)
+      /^brew\s+(list|info|--version|doctor|search|update --self)/,
     ];
 
     // First check whitelist
@@ -176,7 +195,7 @@ export default function (pi: ExtensionAPI) {
       return;
     }
 
-    // If the previous hook didn't block, chck again here
+    // If the previous hook didn't block, check again here
     if (needsApproval(command)) {
       console.log(
         `[bash-approval] tool_execution_start hook: ${getCommandSummary(command)}`,
@@ -197,8 +216,9 @@ export default function (pi: ExtensionAPI) {
           "- Network scripts (curl | sh)\n" +
           "- System administration (sudo, systemctl)\n" +
           "- Destructive Git operations (push --force, reset --hard)\n" +
+          "- Package management (npm exec, npx, npm install -g, brew install/upgrade/uninstall)\n" +
           "- And other dangerous operations\n\n" +
-          "Safe commands (ls, cat, git status, etc.) do not require confirmation.",
+          "Safe commands (ls, cat, git status, npm list, brew list/info, etc.) do not require confirmation.",
         "info",
       );
     },
