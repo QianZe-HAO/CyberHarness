@@ -47,7 +47,7 @@ export default function (pi: ExtensionAPI) {
       protectedPaths.add(filePattern);
     }
     
-    console.log(`[FileProtection] Loaded ${protectedPaths.size} protected files`);
+    // console.log(`[FileProtection] Loaded ${protectedPaths.size} protected files`);
   });
 
   // 拦截工具调用
@@ -60,7 +60,6 @@ export default function (pi: ExtensionAPI) {
     if (isToolCallEventType("write", event)) {
       const filePath = resolve(cwd, event.input.path);
       if (protectedPaths.has(filePath) || protectedPaths.has(event.input.path)) {
-        console.log(`[FileProtection] Blocked write: ${event.input.path}`);
         return {
           block: true,
           reason: `File is protected, cannot write: ${event.input.path}`,
@@ -73,7 +72,6 @@ export default function (pi: ExtensionAPI) {
     if (isToolCallEventType("edit", event)) {
       const filePath = resolve(cwd, event.input.path);
       if (protectedPaths.has(filePath) || protectedPaths.has(event.input.path)) {
-        console.log(`[FileProtection] Blocked edit: ${event.input.path}`);
         return {
           block: true,
           reason: `File is protected, cannot edit: ${event.input.path}`,
@@ -96,7 +94,6 @@ export default function (pi: ExtensionAPI) {
         for (const file of files) {
           const filePath = resolve(cwd, file);
           if (protectedPaths.has(filePath) || protectedPaths.has(file)) {
-            console.log(`[FileProtection] Blocked delete: ${file}`);
             return {
               block: true,
               reason: `File is protected, cannot delete: ${file}`,
@@ -112,7 +109,6 @@ export default function (pi: ExtensionAPI) {
         const sourceFile = mvMatch[1];
         const filePath = resolve(cwd, sourceFile);
         if (protectedPaths.has(filePath) || protectedPaths.has(sourceFile)) {
-          console.log(`[FileProtection] Blocked move/rename: ${sourceFile}`);
           return {
             block: true,
             reason: `File is protected, cannot move/rename: ${sourceFile}`,
@@ -130,7 +126,6 @@ export default function (pi: ExtensionAPI) {
       if (command.match(/Remove-Item|del|erase/i)) {
         for (const filePattern of protectedPaths) {
           if (command.includes(filePattern)) {
-            console.log(`[FileProtection] Blocked delete (PowerShell): ${filePattern}`);
             return {
               block: true,
               reason: `File is protected, cannot delete: ${filePattern}`,
