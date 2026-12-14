@@ -161,14 +161,11 @@ export default function (pi: ExtensionAPI) {
     );
 
     if (!approved) {
-      console.log(`[bash-approval] Command denied: ${commandSummary}`);
       return {
         block: true,
         reason: `Command execution denied by user: ${commandSummary}`,
       };
     }
-
-    console.log(`[bash-approval] Command approved: ${commandSummary}`);
   });
 
   // Also confirm at tool_execution_start as a fallback
