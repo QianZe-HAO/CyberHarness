@@ -47,6 +47,12 @@ export default function (pi: ExtensionAPI) {
     /uv\s+pip\s+(install|uninstall|remove|freeze)/i, // uv pip (dangerous operations)
     /poetry\s+(add|remove|install|update)/i, // poetry add/remove
 
+    // NVM operations - all commands
+    /nvm\s+/i, // nvm (all operations: install, use, uninstall, etc.)
+
+    // Homebrew operations - all commands
+    /brew\s+/i, // brew (all operations: install, uninstall, update, upgrade, etc.)
+
     // Container operations
     /docker\s+rm\s+/i, // docker rm
     /docker\s+rmi\s+/i, // docker rmi
