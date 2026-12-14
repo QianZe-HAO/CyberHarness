@@ -44,6 +44,7 @@ export default function (pi: ExtensionAPI) {
     /npm\s+(install|add|remove|uninstall)/i, // npm install/add/remove
     /yarn\s+(add|remove|install)/i, // yarn add/remove
     /uv\s+(add|install|sync|init|remove|update|lock|publish)/i, // uv (dangerous operations)
+    /uv\s+pip\s+(install|uninstall|remove|freeze)/i, // uv pip (dangerous operations)
     /poetry\s+(add|remove|install|update)/i, // poetry add/remove
 
     // Container operations
