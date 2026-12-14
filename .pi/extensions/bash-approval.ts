@@ -150,7 +150,7 @@ export default function (pi: ExtensionAPI) {
     const commandSummary = getCommandSummary(command);
     const approved = await ctx.ui.confirm(
       "Allow execution of this bash command?",
-      `Command:\n\`\`\`bash\n${commandSummary}\n\`\`\`\n\n⚠️ This is a potentially dangerous operation`,
+      `Command:\n\`\`\`bash\n${commandSummary}\n\`\`\`\n\nThis is a potentially dangerous operation`,
     );
 
     if (!approved) {
@@ -176,7 +176,7 @@ export default function (pi: ExtensionAPI) {
       return;
     }
 
-    // If the previous hook didn't block, check again here
+    // If the previous hook didn't block, chck again here
     if (needsApproval(command)) {
       console.log(
         `[bash-approval] tool_execution_start hook: ${getCommandSummary(command)}`,
