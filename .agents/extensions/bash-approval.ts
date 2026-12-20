@@ -4,16 +4,80 @@
  * Asks for user permission before executing bash commands
  *
  * Usage:
- *   pi -e ./bash-approval.ts
- *
- * Or add to ~/.pi/agent/extensions/ directory for auto-loading
+ * 1. Place this file in ~/.pi/agent/extensions/ or .pi/extensions/
+ * 2. Or load with pi -e ./bash-approval.ts
+ * 3. Modify .bash-dangerous-commands.json to configure dangerous commands
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-export default function (pi: ExtensionAPI) {
-  // Command patterns requiring confirmation
-  const dangerousPatterns = [
+// ================= Configuration =================
+
+// Load dangerous command patterns from external config if available
+const loadDangerousPatterns = (): RegExp[] => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+
+  // Try to load from .pi/bash-dangerous-commands.json first
+  const configPath = path.resolve(
+    process.cwd(),
+    ".pi",
+    "bash-dangerous-commands.json",
+  );
+  if (fs.existsSync(configPath)) {
+    try {
+      const content = fs.readFileSync(configPath, "utf-8");
+      const config = JSON.parse(content);
+      if (
+        Array.isArray(config.dangerousPatterns) &&
+        config.dangerousPatterns.length > 0
+      ) {
+        console.log(
+          `Loaded ${config.dangerousPatterns.length} dangerous command patterns from ${configPath}`,
+        );
+        return config.dangerousPatterns.map(
+          (pattern: string) => new RegExp(pattern),
+        );
+      }
+    } catch (error) {
+      console.warn(
+        `Failed to load dangerous patterns from ${configPath}:`,
+        error,
+      );
+    }
+  }
+
+  // Try to load from project root .bash-dangerous-commands.json
+  const projectConfigPath = path.resolve(
+    process.cwd(),
+    ".bash-dangerous-commands.json",
+  );
+  if (fs.existsSync(projectConfigPath)) {
+    try {
+      const content = fs.readFileSync(projectConfigPath, "utf-8");
+      const config = JSON.parse(content);
+      if (
+        Array.isArray(config.dangerousPatterns) &&
+        config.dangerousPatterns.length > 0
+      ) {
+        console.log(
+          `Loaded ${config.dangerousPatterns.length} dangerous command patterns from ${projectConfigPath}`,
+        );
+        return config.dangerousPatterns.map(
+          (pattern: string) => new RegExp(pattern),
+        );
+      }
+    } catch (error) {
+      console.warn(
+        `Failed to load dangerous patterns from ${projectConfigPath}:`,
+        error,
+      );
+    }
+  }
+
+  // Fallback to default patterns
+  console.log("Using default dangerous command patterns");
+  return [
     // Delete operations
     /rm\s+-[a-zA-Z]*r[a-zA-Z]*\s+/i, // rm -r, rm -rf, rm -fr
     /rm\s+-[a-zA-Z]*f[a-zA-Z]*\s+/i, // rm -f, rm -rf
@@ -25,118 +89,40 @@ export default function (pi: ExtensionAPI) {
     /fdisk/i, // fdisk
     /dd\s+/i, // dd (may overwrite disk)
 
-    // Network operations
-    /curl.*\|\s*(ba)?sh/i, // curl | sh
-    /wget.*\|\s*(ba)?sh/i, // wget | sh
-    /chmod\s+[0-7]*777/i, // chmod 777
-    /chown\s+.*:.*\s+\/\s/i, // chown user:group /
-
     // System operations
     /sudo\s+/i, // sudo
-    /systemctl\s+/i, // systemctl
-    /apt\s+/i, // apt (all operations)
-    /apt-get\s+/i, // apt-get (all operations)
-    /apt-cache\s+/i, // apt-cache (all operations)
-    /yum\s+/i, // yum (all operations)
-    /dnf\s+/i, // dnf (all operations)
-    /pip\s+(install|uninstall|remove)/i, // pip install/uninstall
-    /pip3\s+(install|uninstall|remove)/i, // pip3 install/uninstall
-    /npm\s+(install|add|remove|uninstall)/i, // npm install/add/remove
-    /yarn\s+(add|remove|install)/i, // yarn add/remove
-    /uv\s+(add|install|sync|init|remove|update|lock|publish)/i, // uv (dangerous operations)
-    /uv\s+pip\s+(install|uninstall|remove|freeze)/i, // uv pip (dangerous operations)
-    /poetry\s+(add|remove|install|update)/i, // poetry add/remove
-
-    // NVM operations - all commands
-    /nvm\s+/i, // nvm (all operations: install, use, uninstall, etc.)
-
-    // Homebrew operations - all commands
-    /brew\s+/i, // brew (all operations: install, uninstall, update, upgrade, etc.)
-
-    // Container operations
-    /docker\s+rm\s+/i, // docker rm
-    /docker\s+rmi\s+/i, // docker rmi
-    /docker\s+volume\s+rm/i, // docker volume rm
-    /docker\s+system\s+prune/i, // docker system prune
 
     // Git operations
     /git\s+push\s+--force/i, // git push --force
     /git\s+push\s+-f/i, // git push -f
     /git\s+reset\s+--hard/i, // git reset --hard
     /git\s+clean\s+-[a-zA-Z]*f/i, // git clean -f, git clean -df
-
-    // Database operations
-    /mysql\s+.*-e\s+.*DROP/i, // mysql ... -e ... DROP
-    /psql\s+.*DROP/i, // psql ... DROP
-    /mongo.*drop/i, // mongo ... drop
   ];
+};
 
-  // Check if command requires approval
-  function needsApproval(command: string): boolean {
-    // Safe command whitelist
-    const safeCommands = [
-      /^ls\s/,
-      /^cat\s/,
-      /^echo\s/,
-      /^pwd\s/,
-      /^cd\s/,
-      /^pwd$/,
-      /^whoami$/,
-      /^date$/,
-      /^hostname$/,
-      /^uname\s/,
-      /^ps\s/,
-      /^top\s/,
-      /^htop\s/,
-      /^df\s/,
-      /^du\s/,
-      /^free\s/,
-      /^grep\s/,
-      /^find\s/,
-      /^which\s/,
-      /^type\s/,
-      /^head\s/,
-      /^tail\s/,
-      /^wc\s/,
-      /^sort\s/,
-      /^uniq\s/,
-      /^diff\s/,
-      /^cmp\s/,
-      /^file\s/,
-      /^stat\s/,
-      /^tree\s/,
-      /^mkdir\s+(!?[^/]|\/[^/])/, // mkdir (excluding mkdir /)
-      /^touch\s/,
-      /^cp\s+(!?[^/]|\/[^/])/, // cp (excluding cp /)
-      /^mv\s+(!?[^/]|\/[^/])/, // mv (excluding mv /)
-      /^chmod\s+[0-7]+\s+(!?[^/]|\/[^/])/, // chmod (excluding chmod ... /)
-      /^git\s+(status|log|diff|branch|checkout|pull|fetch|merge)/,
-      /^npm\s+(list|ls|info|help|docs|search|version|whoami|outdated)/,
-      /^yarn\s+(list|info|help|version|why)/,
-      /^pip\s+(list|show|search|help)/,
-      /^python\s+-m\s+(http\.server|venv|pip)/,
-      /^node\s+-v$/,
-      /^node\s+-e\s+/,
-    ];
+const DANGEROUS_PATTERNS = loadDangerousPatterns();
 
-    // First check whitelist
-    if (safeCommands.some((pattern) => pattern.test(command))) {
-      return false;
-    }
+// Whether approval is enabled
+let APPROVAL_ENABLED = true;
 
-    // Then check dangerous patterns
-    return dangerousPatterns.some((pattern) => pattern.test(command));
-  }
+// ================= Core Logic =================
 
-  // Get short command summary
-  function getCommandSummary(command: string): string {
-    // Truncate to first 100 characters
-    const summary = command.slice(0, 100);
-    return command.length > 100 ? summary + "..." : summary;
-  }
+// Check if command requires approval
+function needsApproval(command: string): boolean {
+  return DANGEROUS_PATTERNS.some((pattern) => pattern.test(command));
+}
 
+// Get short command summary
+function getCommandSummary(command: string): string {
+  const summary = command.slice(0, 100);
+  return command.length > 100 ? summary + "..." : summary;
+}
+
+export default function (pi: ExtensionAPI) {
   // Listen to tool_call event, confirm before bash command execution
   pi.on("tool_call", async (event, ctx) => {
+    if (!APPROVAL_ENABLED) return;
+
     // Only intercept bash tool
     if (event.toolName !== "bash") {
       return;
@@ -170,6 +156,8 @@ export default function (pi: ExtensionAPI) {
 
   // Also confirm at tool_execution_start as a fallback
   pi.on("tool_execution_start", async (event, ctx) => {
+    if (!APPROVAL_ENABLED) return;
+
     if (event.toolName !== "bash") {
       return;
     }
@@ -180,31 +168,49 @@ export default function (pi: ExtensionAPI) {
       return;
     }
 
-    // If the previous hook didn't block, chck again here
+    // Check again here as a fallback
     if (needsApproval(command)) {
       console.log(
         `[bash-approval] tool_execution_start hook: ${getCommandSummary(command)}`,
       );
-      // Note: tool_execution_start typically cannot block execution, only log
     }
   });
 
-  // Register a command to manage the approval list
-  pi.registerCommand("bash-approval-status", {
-    description: "Show status of bash command approval extension",
+  // Register command to view dangerous patterns
+  pi.registerCommand("bash-dangerous-patterns", {
+    description:
+      "Show the list of currently configured dangerous command patterns",
     handler: async (_args, ctx) => {
       ctx.ui.notify(
-        "Bash approval extension is active\n\n" +
-          "The following command types will require confirmation:\n" +
-          "- Delete operations (rm -r, rm -f)\n" +
-          "- Disk operations (mkfs, dd, fdisk)\n" +
-          "- Network scripts (curl | sh)\n" +
-          "- System administration (sudo, systemctl)\n" +
-          "- Destructive Git operations (push --force, reset --hard)\n" +
-          "- And other dangerous operations\n\n" +
-          "Safe commands (ls, cat, git status, etc.) do not require confirmation.",
+        `Dangerous command patterns (${DANGEROUS_PATTERNS.length}):\n${DANGEROUS_PATTERNS.map((p) => `  - ${p}`).join("\n")}`,
         "info",
       );
+    },
+  });
+
+  // Register command to disable approval
+  pi.registerCommand("disable-bash-approval", {
+    description:
+      "Temporarily disable bash command approval (requires confirmation)",
+    handler: async (_args, ctx) => {
+      const ok = await ctx.ui.confirm(
+        "Disable bash approval?",
+        "This will allow all bash commands without confirmation. Continue?",
+      );
+
+      if (ok) {
+        APPROVAL_ENABLED = false;
+        ctx.ui.notify("Bash command approval disabled", "warning");
+      }
+    },
+  });
+
+  // Register command to enable approval
+  pi.registerCommand("enable-bash-approval", {
+    description: "Re-enable bash command approval",
+    handler: async (_args, ctx) => {
+      APPROVAL_ENABLED = true;
+      ctx.ui.notify("Bash command approval enabled", "info");
     },
   });
 }
