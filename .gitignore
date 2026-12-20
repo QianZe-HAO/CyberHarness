@@ -1,3 +1,6 @@
 .DS_store
 __pycache__
+
+# Do not upload extension config files
 .bash-dangerous-commands.json
+.protected-files.json
