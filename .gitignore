@@ -4,3 +4,5 @@ __pycache__
 # Do not upload extension config files
 .bash-dangerous-commands.json
 .protected-files.json
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
